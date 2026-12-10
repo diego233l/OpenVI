@@ -1,15 +1,37 @@
 name: Release
 
-# Publish a release by pushing a tag: git tag v1.0.0 && git push origin v1.0.0
+# A release is published when <Version> in App/OpenVI.csproj changes on main
+# (the tag vX.Y.Z is created by the workflow), or by pushing a tag vX.Y.Z.
 on:
   push:
+    branches: [main]
+    paths: [App/OpenVI.csproj, .github/workflows/release.yml]
     tags: ['v*']
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.v.outputs.tag }}
+      exists: ${{ steps.v.outputs.exists }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then tag="${GITHUB_REF_NAME}"; else
+            tag="v$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' App/OpenVI.csproj)"; fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if gh release view "$tag" >/dev/null 2>&1; then echo "exists=true" >> "$GITHUB_OUTPUT"; else echo "exists=false" >> "$GITHUB_OUTPUT"; fi
+
   loader:
+    needs: version
+    if: needs.version.outputs.exists == 'false'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -21,7 +43,7 @@ jobs:
           path: Loader/build/openvi_mods.dll
 
   release:
-    needs: loader
+    needs: [version, loader]
     runs-on: windows-latest
     permissions:
       contents: write
@@ -37,12 +59,12 @@ jobs:
       - name: Publish
         shell: pwsh
         run: |
-          $v = "${{ github.ref_name }}".TrimStart('v')
+          $v = "${{ needs.version.outputs.tag }}".TrimStart('v')
           dotnet publish App/OpenVI.csproj -c Release -o publish -p:Version=$v
       - name: Package and hash
         shell: pwsh
         run: |
-          $tag = "${{ github.ref_name }}"
+          $tag = "${{ needs.version.outputs.tag }}"
           New-Item -ItemType Directory dist | Out-Null
           Copy-Item publish/OpenVI.exe dist/
           Copy-Item App/openvi_mods.dll dist/
@@ -56,4 +78,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
-        run: gh release create "${{ github.ref_name }}" dist/* --title "OpenVI ${{ github.ref_name }}" --notes-file notes.md --verify-tag
+        run: gh release create "${{ needs.version.outputs.tag }}" dist/* --title "OpenVI ${{ needs.version.outputs.tag }}" --notes-file notes.md --target "${{ github.sha }}"
