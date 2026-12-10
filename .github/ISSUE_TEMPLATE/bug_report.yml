@@ -1,0 +1,33 @@
+name: Error / Bug report
+description: Algo no funciona / Something doesn't work
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        No subas archivos del juego ni datos personales. / Do not upload game files or personal data.
+  - type: input
+    id: version
+    attributes:
+      label: Versión / Version
+      placeholder: v1.0.0
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: Qué pasó / What happened
+      description: Pasos para reproducirlo y qué esperabas / Steps to reproduce and what you expected
+    validations:
+      required: true
+  - type: input
+    id: file
+    attributes:
+      label: Archivo / File
+      description: Ruta dentro del juego, p. ej. / Path inside the game, e.g. common.rpf/data/x.meta
+  - type: textarea
+    id: log
+    attributes:
+      label: Registro / Log
+      description: Contenido de openvi_errores.log (junto a OpenVI.exe) / Contents of openvi_errores.log (next to OpenVI.exe)
+      render: text

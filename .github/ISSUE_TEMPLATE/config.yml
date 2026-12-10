@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Vulnerabilidad de seguridad / Security vulnerability
+    url: https://github.com/diego233l/OpenVI/security/advisories/new
+    about: Infórmalo en privado / Report it privately

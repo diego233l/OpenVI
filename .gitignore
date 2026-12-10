@@ -1,0 +1,17 @@
+# Compilación
+bin/
+obj/
+publish/
+Loader/build/
+App/openvi_mods.dll
+
+# IDE
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+
+# Registros y archivos locales
+*.log
+*.bak

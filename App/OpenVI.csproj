@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>OpenVI</AssemblyName>
+    <RootNamespace>OpenVI</RootNamespace>
+    <ApplicationIcon>openvi.ico</ApplicationIcon>
+    <Product>OpenVI</Product>
+    <Version>1.0.0</Version>
+    <Description>Explorador de archivos de GTA VI y GTA V</Description>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <DebugType>none</DebugType>
+    <SatelliteResourceLanguages>es</SatelliteResourceLanguages>
+  </PropertyGroup>
+  <ItemGroup><Compile Include="../Core/*.cs" /><EmbeddedResource Include="../Core/bcpack/*.json" /><EmbeddedResource Include="openvi_mods.dll" LogicalName="OpenVI.openvi_mods.dll" Condition="Exists('openvi_mods.dll')" /></ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Concentus" Version="2.2.3" />
+  </ItemGroup>
+</Project>

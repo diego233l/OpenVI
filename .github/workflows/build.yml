@@ -1,0 +1,60 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  loader:
+    name: openvi_mods.dll
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install MinGW-w64
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends g++-mingw-w64-x86-64-posix
+      - name: Build loader
+        run: sh Loader/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: openvi_mods
+          path: Loader/build/openvi_mods.dll
+          if-no-files-found: error
+
+  app:
+    name: OpenVI.exe
+    needs: loader
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - uses: actions/download-artifact@v4
+        with:
+          name: openvi_mods
+          path: App
+      - name: Build tests
+        run: dotnet build Tests/Tests.csproj -c Release
+      - name: Publish
+        run: dotnet publish App/OpenVI.csproj -c Release -o publish
+      - name: SHA-256
+        shell: pwsh
+        run: |
+          Copy-Item App/openvi_mods.dll publish/
+          Get-ChildItem publish -File -Include OpenVI.exe,openvi_mods.dll -Recurse |
+            ForEach-Object { "{0}  {1}" -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(), $_.Name } |
+            Set-Content -Encoding ascii publish/SHA256SUMS.txt
+          Get-Content publish/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OpenVI
+          path: |
+            publish/OpenVI.exe
+            publish/openvi_mods.dll
+            publish/SHA256SUMS.txt
+          if-no-files-found: error
