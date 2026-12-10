@@ -476,7 +476,7 @@ namespace OpenVI
                     }
                     return (null, o.Textures.Count + " texturas. Doble clic para abrir el visor.");
                 case "image": return (o.Image, null);
-                case "text": return (null, o.Text.Length > 16384 ? o.Text.Substring(0, 16384) : o.Text);
+                case "text": { var t = o.Text.Length > 16384 ? o.Text.Substring(0, 16384) + "\n…" : o.Text; return (null, t.Replace("\r\n", "\n").Replace("\n", "\r\n")); }
                 case "table": return (null, string.Join("\r\n", o.Rows.Take(300).Select(r => r.Hash + "  " + r.Text)));
                 case "model": return (null, "Modelo 3D: " + o.Model.Drawables.Count + " piezas, " + o.Model.Vertices.ToString("N0") + " vértices, " + o.Model.Triangles.ToString("N0") + " triángulos.\r\n\r\nDoble clic para abrir el visor 3D (y exportar a OBJ).");
                 case "audio": return (null, "Audio AWC: " + o.Audio.Count + " pistas Opus, " + TimeSpan.FromSeconds(o.Audio.Sum(a => a.Seconds)).ToString(@"m\:ss") + " en total.\r\n\r\n" + string.Join("\r\n", o.Audio.Take(200).Select(a => a.Name + "  " + TimeSpan.FromSeconds(a.Seconds).ToString(@"m\:ss\.f") + (a.Channels == 2 ? "  estéreo" : "  mono"))) + "\r\n\r\nDoble clic para escuchar.");
