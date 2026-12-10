@@ -1,3 +1,4 @@
+using System.Threading.Tasks;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
@@ -9,7 +10,7 @@ namespace OpenVI
     // Visor 3D de modelos (rasterizador por software, sin dependencias)
     public class ModelForm : Form
     {
-        readonly ModelData model; readonly string name;
+        ModelData model; readonly string name;
         readonly PictureBox view = new PictureBox { Dock = DockStyle.Fill, BackColor = Color.FromArgb(48, 52, 58) };
         readonly Label info = new Label { Dock = DockStyle.Bottom, Height = 22, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(6, 0, 0, 0) };
         float yaw = 0.6f, pitch = 0.35f, dist = 1, panX, panY; bool wire, upZ = true; Point last; MouseButtons drag;
@@ -18,6 +19,7 @@ namespace OpenVI
 
         readonly Dictionary<ulong, (int[] px, int w, int h)> texs = new();
         bool textured = true; readonly string gameDir;
+        public Func<byte[], Task<bool>> Saver; public byte[] Original; public long Virt;   // para importar (guardar el modelo)
 
         public ModelForm(string title, ModelData m, string gameDir = null)
         {
@@ -36,6 +38,8 @@ namespace OpenVI
             bar.Items.Add(new ToolStripSeparator());
             B("Exportar glTF (.glb, con texturas)…", ExportGlb);
             B("Exportar OBJ…", ExportObj);
+            bar.Items.Add(new ToolStripSeparator());
+            B("Importar OBJ…", ImportObj);
             Controls.Add(view); Controls.Add(info); Controls.Add(bar);
             view.MouseDown += (s, e) => { last = e.Location; drag = e.Button; };
             view.MouseUp += (s, e) => drag = MouseButtons.None;
@@ -296,6 +300,29 @@ namespace OpenVI
             w.Write((uint)jl); w.Write(0x4E4F534Au); w.Write(json); for (int i = json.Length; i < jl; i++) w.Write((byte)0x20);
             w.Write((uint)bl); w.Write(0x004E4942u); w.Write(bin.ToArray());
             info.Text = "Guardado: " + d.FileName + (images.Count > 0 ? " (" + images.Count + " texturas)" : "");
+        }
+
+        // Importar un OBJ exportado por OpenVI y editado (mover, escalar o deformar vértices, cambiar UV)
+        async void ImportObj()
+        {
+            try
+            {
+                if (Saver == null || Original == null || Virt <= 0 || model.All.Any(m => m.Idx.Length == 0))
+                    throw new GtaException("Este modelo no se puede guardar desde aquí (solo modelos .zdr, .zft y .zdd de GTA VI abiertos desde el juego o desde una carpeta).");
+                using var d = new OpenFileDialog { Filter = "Wavefront OBJ|*.obj", Title = "OBJ editado de " + name };
+                if (d.ShowDialog(this) != DialogResult.OK) return;
+                var text = File.ReadAllText(d.FileName); var warn = new List<string>();
+                Cursor = Cursors.WaitCursor; info.Text = "Importando…";
+                var (bytes, edited) = await Task.Run(() => { var e = Model.ReadObj(text, model); return (Model.WriteVertices(Original, Virt, e, warn), e); });
+                Cursor = Cursors.Default;
+                if (MessageBox.Show(this, "Se cambiarán las posiciones" + (edited.All.Any(m => m.Uv != null) ? " y las coordenadas UV" : "") + " de los vértices de «" + name + "».\n\n" +
+                    "Se pueden mover, escalar o deformar vértices, pero no añadir ni quitar: la malla tiene que tener los mismos vértices que la exportada." +
+                    (warn.Count > 0 ? "\n\nAvisos:\n• " + string.Join("\n• ", warn) : "") + "\n\n¿Guardar?", "Importar OBJ", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) { info.Text = ""; return; }
+                if (!await Saver(bytes)) { info.Text = "No se guardó."; return; }
+                Original = bytes; model = Model.Read(bytes, Virt); Fit(); Render();
+                info.Text = "Modelo importado y guardado.";
+            }
+            catch (GtaException ex) { Cursor = Cursors.Default; MessageBox.Show(this, ex.Message, "Importar OBJ", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
         }
 
         void ExportObj()

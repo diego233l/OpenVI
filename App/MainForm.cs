@@ -509,7 +509,7 @@ namespace OpenVI
                     case "table": { var tf = new TableForm(n, o.Rows, o.Title) { Saver = o.Bytes != null ? TextSaver(n) : null, Original = o.Bytes }; if (o.Gxt2) tf.Applier = (d, e) => Core.Gxt2.Apply(d, e); tf.Show(this); break; }
                     case "image": new ImageForm(n, o.Image).Show(this); break;
                     case "audio": new AudioForm(n.Name, o.Audio) { Saver = TextSaver(n), Original = o.Bytes }.Show(this); break;
-                    case "model": new ModelForm(n.Name, o.Model, GameDir).Show(this); break;
+                    case "model": new ModelForm(n.Name, o.Model, GameDir) { Saver = TextSaver(n), Original = o.Bytes, Virt = n.Virt }.Show(this); break;
                     default: new TextForm(n, (o.Note != "" ? o.Note + "\r\n\r\n" : "") + TextForm.Hex(o.Bytes, 256 << 10), o.Title).Show(this); break;
                 }
             }

@@ -16,7 +16,7 @@ Explorador y editor de archivos de **GTA VI** (y GTA V) para Windows, al estilo 
 | Archivos `.rpf` | RPF9 (GTA VI) y RPF7 (GTA V): navegar, buscar en todo el juego (con comodines), extraer, propiedades |
 | Modo edición | Importar, reemplazar, renombrar y borrar dentro de los `.rpf` (también anidados), crear carpetas. Los originales nunca se modifican: el `.rpf` editado va a la carpeta de mods |
 | Texturas | `.ttpf` (con BCPack) y `.ztd`: visor con mips, exportar a PNG/DDS, **reemplazar** (BC1–BC5, BC7, RGBA, L8, A8) |
-| Modelos | `.zdr`, `.zft`, `.zdd`: visor 3D con texturas, exportar a OBJ y glTF (`.glb`); búferes de vértices `.zvert` como nube de puntos |
+| Modelos | `.zdr`, `.zft`, `.zdd`: visor 3D con texturas, exportar a OBJ y glTF (`.glb`), **importar OBJ** editado (mover, escalar o deformar vértices y cambiar UV, con la misma topología); `.zvert` como nube de puntos |
 | Colisiones | `.zbn`: geometría de colisión (también compuestos) en el visor 3D, exportable a OBJ/glTF |
 | Audio | `.awc`: reproducir, exportar a WAV y Ogg Opus, **sustituir pistas** por un WAV (se codifica a Opus) o un Ogg Opus |
 | Datos del juego | Archivos PSIN y `.zmt` (PSO) como **XML editable**, como el editor de *meta* de OpenIV: se cambian los valores y se guardan en el binario |
@@ -79,7 +79,7 @@ File explorer and editor for **GTA VI** (and GTA V) on Windows, in the style of 
 | `.rpf` archives | RPF9 (GTA VI) and RPF7 (GTA V): browse, search the whole game (wildcards), extract, properties |
 | Edit mode | Import, replace, rename and delete inside `.rpf` files (nested too), create folders. Originals are never modified: the edited `.rpf` goes to the mods folder |
 | Textures | `.ttpf` (with BCPack) and `.ztd`: viewer with mips, export to PNG/DDS, **replace** (BC1–BC5, BC7, RGBA, L8, A8) |
-| Models | `.zdr`, `.zft`, `.zdd`: textured 3D viewer, export to OBJ and glTF (`.glb`); `.zvert` vertex buffers as point clouds |
+| Models | `.zdr`, `.zft`, `.zdd`: textured 3D viewer, export to OBJ and glTF (`.glb`), **import an edited OBJ** (move, scale or deform vertices and change UVs, same topology); `.zvert` as point clouds |
 | Collisions | `.zbn`: collision geometry (composites too) in the 3D viewer, exportable to OBJ/glTF |
 | Audio | `.awc`: play, export to WAV and Ogg Opus, **replace tracks** with a WAV (encoded to Opus) or an Ogg Opus file |
 | Game data | PSIN files and `.zmt` (PSO) as **editable XML**, like OpenIV's meta editor: change values and save them back to the binary |
