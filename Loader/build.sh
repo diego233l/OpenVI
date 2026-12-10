@@ -11,6 +11,6 @@ for f in buffer hook trampoline hde/hde64; do
 done
 "$CXX" -O2 -std=c++17 -shared -static -static-libgcc -static-libstdc++ \
   -DNOMINMAX -DWIN32_LEAN_AND_MEAN -Iminhook/include \
-  openvi_mods.cpp build/*.o -o build/openvi_mods.dll
+  openvi_mods.cpp build/*.o -o build/openvi_mods.dll -Wl,--no-insert-timestamp -s
 cp build/openvi_mods.dll ../App/openvi_mods.dll
 echo "build/openvi_mods.dll (copied to App/)"
