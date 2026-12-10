@@ -20,6 +20,51 @@ namespace OpenVI.Core
         static readonly ConcurrentDictionary<uint, string> parser = new ConcurrentDictionary<uint, string>();
         public static uint JoaatExact(string s) { uint h = 0; foreach (char ch in s) { h += (byte)ch; h += h << 10; h ^= h >> 6; } h += h << 3; h ^= h >> 11; h += h << 15; return h; }
         public static string Parser(uint h) => parser.TryGetValue(h, out var n) ? n : null;
+        public static int FieldCount => parser.Count;
+
+        static readonly Regex Ident = new Regex(@"^[A-Za-z_][A-Za-z0-9_]{1,63}$", RegexOptions.Compiled);
+        /// <summary>Nombre de estructura, campo o valor de los datos PSO (se guarda por joaat en minúsculas y exacto).</summary>
+        public static bool AddField(string name)
+        {
+            if (name == null || !Ident.IsMatch(name)) return false;
+            bool a = parser.TryAdd(Joaat(name), name); bool b = parser.TryAdd(JoaatExact(name), name); return a || b;
+        }
+
+        public static void SetField(uint h, string name) => parser[h] = name;
+
+        /// <summary>Lista de nombres de campos: un nombre por línea, o «0xHASH nombre». Devuelve cuántos son nuevos.</summary>
+        public static int LoadFields(TextReader r)
+        {
+            int n = 0; string line;
+            while ((line = r.ReadLine()) != null)
+            {
+                line = line.Trim(); if (line.Length == 0 || line[0] == '#') continue;
+                var sp = line.Split(new[] { '\t', ' ', ',', ';', '=', ':' }, StringSplitOptions.RemoveEmptyEntries);
+                var m = Regex.Match(sp[0], "^(?:0x)?([0-9a-fA-F]{8})$");
+                if (m.Success && sp.Length > 1) { uint h = Convert.ToUInt32(m.Groups[1].Value, 16); if (!parser.ContainsKey(h)) n++; SetField(h, sp[1]); }
+                else if (AddField(sp[0])) n++;
+            }
+            return n;
+        }
+
+        /// <summary>Identificadores que pueden ser nombres de datos: cadenas ASCII de un ejecutable (o de cualquier binario).</summary>
+        public static IEnumerable<string> BinaryTokens(byte[] d)
+        {
+            int start = -1;
+            for (int i = 0; i <= d.Length; i++)
+            {
+                bool ok = i < d.Length && (d[i] == '_' || (d[i] >= 'A' && d[i] <= 'Z') || (d[i] >= 'a' && d[i] <= 'z') || (d[i] >= '0' && d[i] <= '9' && start >= 0));
+                if (ok) { if (start < 0) start = i; continue; }
+                if (start >= 0) { int len = i - start; if (len >= 3 && len <= 63) yield return Encoding.ASCII.GetString(d, start, len); start = -1; }
+            }
+        }
+
+        static readonly Regex XmlTok = new Regex(@"</?([A-Za-z_][\w]{1,63})|\s([A-Za-z_][\w]{1,63})\s*=\s*""|=\s*""([A-Za-z_][\w]{1,63})""", RegexOptions.Compiled);
+        /// <summary>Nombres de un XML / .meta: elementos, atributos y valores de atributo que parecen identificadores (type="CFoo").</summary>
+        public static IEnumerable<string> XmlTokens(string text)
+        {
+            foreach (Match m in XmlTok.Matches(text)) for (int g = 1; g <= 3; g++) if (m.Groups[g].Success) yield return m.Groups[g].Value;
+        }
         public static string Path64(ulong h) => by64.TryGetValue(h, out var v) ? v.path : null;
 
         public static uint Joaat(string s)
@@ -101,6 +146,7 @@ namespace OpenVI.Core
                 if (line.StartsWith("hash\t")) continue;
                 int tab = line.IndexOf('\t');
                 if (tab > 0 && line.AsSpan(tab + 1).StartsWith("parser name")) { var nm = line.Substring(0, tab); parser[JoaatExact(nm)] = nm; continue; }
+                if (line.StartsWith("campo\t")) { AddField(line.Substring(6).Trim()); n++; continue; }
                 string first = tab > 0 ? line.Substring(0, tab) : line;
                 var m = Regex.Match(first.Trim(), "^(?:0x)?([0-9a-fA-F]{8})$");
                 if (m.Success)

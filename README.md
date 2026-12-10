@@ -19,7 +19,7 @@ Explorador y editor de archivos de **GTA VI** (y GTA V) para Windows, al estilo 
 | Modelos | `.zdr`, `.zft`, `.zdd`: visor 3D con texturas, exportar a OBJ y glTF (`.glb`), **importar OBJ** editado (mover, escalar o deformar vértices y cambiar UV, con la misma topología); `.zvert` como nube de puntos |
 | Colisiones | `.zbn`: geometría de colisión (también compuestos) en el visor 3D, exportable a OBJ/glTF |
 | Audio | `.awc`: reproducir, exportar a WAV y Ogg Opus, **sustituir pistas** por un WAV (se codifica a Opus) o un Ogg Opus |
-| Datos del juego | Archivos PSIN y `.zmt` (PSO) como **XML editable**, como el editor de *meta* de OpenIV: se cambian los valores y se guardan en el binario |
+| Datos del juego | Archivos PSIN y `.zmt` (PSO) como **XML editable**, como el editor de *meta* de OpenIV: se cambian los valores y se guardan en el binario. Los nombres de campos se sacan del ejecutable y de los `.xml`/`.meta` del juego, y se pueden cargar listas de nombres |
 | Textos | Editor de texto/XML, tablas de textos de GTA VI y GXT2 de GTA V (editables) |
 | Paquetes `.oiv` | Instalador compatible con los paquetes de OpenIV |
 | Herramientas | Gestor de plugins ASI, generador de hashes (joaat, Murmur de rutas) |
@@ -82,7 +82,7 @@ File explorer and editor for **GTA VI** (and GTA V) on Windows, in the style of 
 | Models | `.zdr`, `.zft`, `.zdd`: textured 3D viewer, export to OBJ and glTF (`.glb`), **import an edited OBJ** (move, scale or deform vertices and change UVs, same topology); `.zvert` as point clouds |
 | Collisions | `.zbn`: collision geometry (composites too) in the 3D viewer, exportable to OBJ/glTF |
 | Audio | `.awc`: play, export to WAV and Ogg Opus, **replace tracks** with a WAV (encoded to Opus) or an Ogg Opus file |
-| Game data | PSIN files and `.zmt` (PSO) as **editable XML**, like OpenIV's meta editor: change values and save them back to the binary |
+| Game data | PSIN files and `.zmt` (PSO) as **editable XML**, like OpenIV's meta editor: change values and save them back to the binary. Field names are recovered from the executable and the game's `.xml`/`.meta`, and name lists can be loaded |
 | Text | Text/XML editor, GTA VI text tables and GTA V GXT2 (editable) |
 | `.oiv` packages | Installer compatible with OpenIV packages |
 | Tools | ASI plugin manager, hash generator (joaat, path Murmur) |

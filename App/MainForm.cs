@@ -63,6 +63,7 @@ namespace OpenVI
                 if (!File.Exists(GamePath)) ChooseGame(true);
                 Navigate(root, false); UpdateTitle();
                 if (args.Length > 0) OpenPaths(args); else AutoOpenGame();
+                HarvestFieldNames(false);
             };
         }
 
@@ -75,6 +76,7 @@ namespace OpenVI
             {
                 try { if (File.Exists(VvNamesPath)) NameDb.LoadFile(VvNamesPath); } catch (Exception) { }
                 try { if (File.Exists(NamesPath)) NameDb.LoadFile(NamesPath); } catch (Exception) { }
+                LoadFieldFiles();
             });
         }
         void UpdateTitle()
@@ -114,6 +116,7 @@ namespace OpenVI
             toolsM.DropDownItems.AddRange(new ToolStripItem[] {
                 Item("Cargar claves de GTA VI desde el ejecutable…", LoadKeysDialog), Item("Olvidar claves de GTA VI", ForgetKeys),
                 new ToolStripSeparator(), Item("Descargar lista de nombres de GTA VI (ViceViewerVI)…", DownloadNames), Item("Cargar lista de nombres…", LoadNamesDialog),
+                Item("Cargar lista de nombres de campos (datos PSO)…", LoadFieldNamesDialog), Item("Volver a sacar nombres de campos del juego", () => HarvestFieldNames(true)),
                 new ToolStripSeparator(), Item("Gestor de plugins ASI…", () => new AsiManager(GameDir).ShowDialog(this)), Item("Instalar paquete .oiv…", InstallOiv), Item("Generador de hashes…", () => new HashTool().Show(this)),
                 new ToolStripSeparator(), Item("Extraer todo lo de la carpeta actual…", () => ExtractAll(current)),
                 Item("Abrir carpeta de datos de OpenVI", () => { Directory.CreateDirectory(DataDir); System.Diagnostics.Process.Start("explorer.exe", DataDir); }) });
@@ -700,7 +703,7 @@ namespace OpenVI
                 Rpf9.Keys = k; k.Save(KeysPath);
                 Idle(); UpdateTitle();
                 MessageBox.Show(this, "Claves cargadas desde " + k.Source + ": " + k.Keys.Count + " del índice y " + k.EncKeys.Count + " de archivos.\n\nSe guardan en " + DataDir + " para no tener que volver a cargarlas.", "OpenVI", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                ResetFailedArchives();
+                ResetFailedArchives(); HarvestFieldNames(false);
             }
             catch (Exception ex) { Idle(); Error(ex.Message); }
         }
