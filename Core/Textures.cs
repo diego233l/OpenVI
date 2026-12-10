@@ -198,5 +198,28 @@ namespace OpenVI.Core
             }
             return list;
         }
+
+        /// <summary>La tabla GXT2 con los textos de <paramref name="edits"/> cambiados, reescrita entera:
+        /// «2TXG», número, { hash, posición } ordenados por hash, «2TXG», tamaño total, textos UTF-8 terminados en 0.</summary>
+        public static byte[] Apply(byte[] b, IEnumerable<(uint Key, string Text)> edits)
+        {
+            var rows = Parse(b) ?? throw new GtaException("No es una tabla GXT2.");
+            var map = new SortedDictionary<uint, string>();
+            foreach (var (h, t) in rows) map[Convert.ToUInt32(h.Substring(2), 16)] = t;
+            foreach (var (k, t) in edits)
+            {
+                if (!map.ContainsKey(k)) throw new GtaException("La clave 0x" + k.ToString("X8") + " no está en esta tabla.");
+                if (t.Contains('\0')) throw new GtaException("El texto de 0x" + k.ToString("X8") + " contiene un carácter nulo.");
+                map[k] = t;
+            }
+            var texts = map.Select(e => Encoding.UTF8.GetBytes(e.Value)).ToList();
+            var ms = new MemoryStream(); var w = new BinaryWriter(ms);
+            w.Write(0x47585432u); w.Write((uint)map.Count);
+            uint off = (uint)(8 + map.Count * 8 + 8); int i = 0;
+            foreach (var k in map.Keys) { w.Write(k); w.Write(off); off += (uint)texts[i++].Length + 1; }
+            w.Write(0x47585432u); w.Write(off);
+            foreach (var t in texts) { w.Write(t); w.Write((byte)0); }
+            return ms.ToArray();
+        }
     }
 }

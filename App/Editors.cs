@@ -166,6 +166,7 @@ namespace OpenVI
         readonly List<(string Hash, string Text)> rows; readonly Dictionary<string, string> edits = new();
         readonly ListView lv; readonly ToolStripTextBox filter;
         public Func<byte[], System.Threading.Tasks.Task<bool>> Saver; public byte[] Original;
+        public Func<byte[], IEnumerable<(uint, string)>, byte[]> Applier = (d, e) => Core.TextTable.Apply(d, e);
         bool Editable => Saver != null && Original != null;
 
         public TableForm(VNode node, List<(string Hash, string Text)> rows, string title = "Editor de textos (GXT2)") : base(title, node)
@@ -199,7 +200,7 @@ namespace OpenVI
 
         void EditSelected()
         {
-            if (!Editable) throw new GtaException("Esta tabla solo se puede ver (las tablas GXT2 de GTA V todavía no se guardan).");
+            if (!Editable) throw new GtaException("Esta tabla solo se puede ver.");
             if (lv.SelectedIndices.Count == 0) return;
             var r = view[lv.SelectedIndices[0]]; var cur = edits.TryGetValue(r.Hash, out var t) ? t : r.Text;
             using var f = new Form { Text = "Texto " + r.Hash, Width = 640, Height = 300, StartPosition = FormStartPosition.CenterParent, MinimizeBox = false, MaximizeBox = false, ShowIcon = false };
@@ -233,7 +234,7 @@ namespace OpenVI
         {
             if (!Editable) throw new GtaException("Esta tabla solo se puede ver.");
             if (edits.Count == 0) { StatusText.Text = "No hay cambios."; return; }
-            var bytes = Core.TextTable.Apply(Original, edits.Select(e => (Convert.ToUInt32(e.Key.Substring(2), 16), e.Value)));
+            var bytes = Applier(Original, edits.Select(e => (Convert.ToUInt32(e.Key.Substring(2), 16), e.Value)).ToList());
             Cursor = Cursors.WaitCursor;
             try
             {

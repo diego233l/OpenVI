@@ -4,6 +4,8 @@ namespace OpenVI.Core
     public sealed class AwcStream
     {
         public uint Hash; public List<byte[]> Packets = new(); public long? Samples; public string Kind = "sonido"; public int Channel = -1;
+        public int Source = -1, MusicStream = -1;   // lista de etiquetas del sonido / del flujo de música
+        public int MusicChannel => Channel;
         public short[] Pcm; public int Rate = 48000; // audio PCM sin comprimir (códecs 0x00 / 0x02)
         public bool IsOpus => Pcm == null;
         public int Channels => Pcm != null ? 1 : Packets.Count > 0 && (Packets[0][0] & 4) != 0 ? 2 : 1;
@@ -65,9 +67,10 @@ namespace OpenVI.Core
 
         public static List<AwcStream> Streams(byte[] d)
         {
-            var outl = new List<AwcStream>();
+            var outl = new List<AwcStream>(); int k = -1;
             foreach (var (hash, list) in Tags(d))
             {
+                k++;
                 var data = list.FirstOrDefault(t => t.type == 0x55); if (data.type == 0) continue;
                 if (data.off + data.size > d.Length) throw new GtaException("Datos AWC fuera de rango.");
                 var mh = list.FirstOrDefault(t => t.type == 0x48);
@@ -76,7 +79,7 @@ namespace OpenVI.Core
                     int m = mh.off; int blocks = (int)Bin.U32(d, m), block = (int)Bin.U32(d, m + 4), channels = (int)Bin.U32(d, m + 8);
                     if (channels <= 0 || channels > 32 || block < PAGE) throw new GtaException("Cabecera de música AWC fuera de rango.");
                     int codec = d[m + 0xC + 0xC]; if (codec != 0x0B) throw new GtaException("Códec AWC 0x" + codec.ToString("X2") + " (no es Opus).");
-                    var chans = Enumerable.Range(0, channels).Select(c => new AwcStream { Hash = Bin.U32(d, m + 0xC + 0x10 * c), Kind = "música", Channel = c }).ToList();
+                    var chans = Enumerable.Range(0, channels).Select(c => new AwcStream { Hash = Bin.U32(d, m + 0xC + 0x10 * c), Kind = "música", Channel = c, MusicStream = k }).ToList();
                     for (int b = 0; b < Math.Max(1, blocks); b++)
                     {
                         int blk = data.off + b * block; if (blk >= data.off + data.size) break;
@@ -89,7 +92,7 @@ namespace OpenVI.Core
                 }
                 else
                 {
-                    var s = new AwcStream { Hash = hash };
+                    var s = new AwcStream { Hash = hash, Source = k };
                     var sh = list.FirstOrDefault(t => t.type == 0x76);
                     if (sh.type != 0)
                     {

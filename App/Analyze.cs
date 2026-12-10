@@ -17,7 +17,7 @@ namespace OpenVI
         public string Text;
         public List<(string Hash, string Text)> Rows;
         public Bitmap Image;
-        public byte[] Bytes; public bool Psin; public long Virt;
+        public byte[] Bytes; public bool Psin, Gxt2; public long Virt;
         public string Note = "";
         public List<AwcStream> Audio;
         public ModelData Model;
@@ -87,7 +87,7 @@ namespace OpenVI
                 string rx = null; try { rx = Core.PsoEdit.ToXml(b, NameDb.Parser, NameDb.Path64, n.Virt); } catch (GtaException) { }
                 if (rx != null) return new Opened { Kind = "text", Title = "Datos PSO (XML)", Text = rx, Bytes = b, Psin = true, Virt = n.Virt };
             }
-            var gx = Gxt2.Parse(b); if (gx != null) return new Opened { Kind = "table", Title = "Editor de textos (GXT2)", Rows = gx };
+            var gx = Gxt2.Parse(b); if (gx != null) return new Opened { Kind = "table", Title = "Editor de textos (GXT2)", Rows = gx, Bytes = b, Gxt2 = true };
             if (n.Ext is "png" or "jpg" or "jpeg" or "bmp" || (b.Length > 4 && b[0] == 0x89 && b[1] == (byte)'P'))
                 using (var ms = new MemoryStream(b)) return new Opened { Kind = "image", Title = "Visor de imágenes", Image = new Bitmap(new Bitmap(ms)) };
             if (Bin.LooksText(b)) return new Opened { Kind = "text", Title = "Editor de texto", Text = Encoding.UTF8.GetString(b) };
@@ -102,7 +102,8 @@ namespace OpenVI
             "zdr" => "Modelo de GTA VI (drawable).",
             "zft" => "Modelo de GTA VI (fragmento / vehículo).",
             "zdd" => "Diccionario de modelos de GTA VI.",
-            "zbn" or "zbd" or "zbdr" or "zbdd" or "zbft" => "Colisiones de GTA VI.",
+            "zbn" or "zbd" => "Colisiones de GTA VI.",
+            "zbdr" or "zbdd" or "zbft" => "Estructura BVH para el trazado de rayos de Xbox: una copia de la geometría de un modelo ya preparada para la GPU, en un formato propio del hardware. La geometría que se ve está en el .zdr / .zdd / .zft del mismo nombre.",
             "zmf" => "Manifiesto de GTA VI.",
             "zvert" => "Búfer de vértices de GTA VI.",
             "zsc" => "Script de GTA VI.",

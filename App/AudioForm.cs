@@ -10,7 +10,8 @@ namespace OpenVI
     // Reproductor de audio .awc (Opus) al estilo del de OpenIV
     public class AudioForm : Form
     {
-        readonly List<AwcStream> streams; readonly string baseName;
+        List<AwcStream> streams; readonly string baseName;
+        public Func<byte[], Task<bool>> Saver; public byte[] Original;   // para sustituir pistas (guardar el .awc)
         readonly ListView list = new ListView { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, HideSelection = false };
         readonly Label info = new Label { Dock = DockStyle.Bottom, Height = 24, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(6, 0, 0, 0) };
         SoundPlayer player; MemoryStream playing;
@@ -26,7 +27,8 @@ namespace OpenVI
             var bar = new ToolStrip { GripStyle = ToolStripGripStyle.Hidden };
             void B(string t, Action a) { var b = new ToolStripButton(t); b.Click += async (s2, e) => { try { await Task.Yield(); a(); } catch (Exception ex) { MessageBox.Show(this, ex.Message, "OpenVI", MessageBoxButtons.OK, MessageBoxIcon.Warning); } }; bar.Items.Add(b); }
             B("▶ Reproducir", Play); B("■ Detener", Stop); bar.Items.Add(new ToolStripSeparator());
-            B("Exportar WAV…", () => Export(false)); B("Exportar Ogg Opus (sin pérdida)…", () => Export(true));
+            B("Exportar WAV…", () => Export(false)); B("Exportar Ogg Opus (sin pérdida)…", () => Export(true)); bar.Items.Add(new ToolStripSeparator());
+            B("Reemplazar pista…", Replace);
             list.DoubleClick += (s2, e) => Play();
             Controls.Add(list); Controls.Add(info); Controls.Add(bar);
             info.Text = streams.Count + " pistas · doble clic para escuchar";
@@ -35,6 +37,43 @@ namespace OpenVI
         }
 
         AwcStream Sel() => list.SelectedItems.Count > 0 ? (AwcStream)list.SelectedItems[0].Tag : null;
+
+        // Sustituye la pista seleccionada por un WAV (se codifica a Opus) o un Ogg Opus, y guarda el .awc
+        async void Replace()
+        {
+            var s = Sel(); if (s == null) return;
+            if (Saver == null || Original == null) throw new GtaException("Este audio no se puede guardar desde aquí (ábrelo desde un .rpf de GTA VI o desde una carpeta).");
+            if (!s.IsOpus) throw new GtaException("Esta pista es PCM: solo se pueden sustituir pistas Opus.");
+            using var d = new OpenFileDialog { Filter = "Audio (WAV, Ogg Opus)|*.wav;*.opus;*.ogg|Todos|*.*", Title = "Audio nuevo para «" + s.Name + "»" };
+            if (d.ShowDialog(this) != DialogResult.OK) return;
+            int idx = streams.IndexOf(s); Stop(); Cursor = Cursors.WaitCursor; info.Text = "Codificando…";
+            try
+            {
+                var file = File.ReadAllBytes(d.FileName); var orig = Original;
+                var bytes = await Task.Run(() =>
+                {
+                    List<byte[]> pk; long smp;
+                    if (file.Length > 4 && file[0] == 'O' && file[1] == 'g' && file[2] == 'g' && file[3] == 'S')
+                    {
+                        var (p, n, ch) = AwcImport.ReadOggOpus(file);
+                        if (ch != s.Channels) throw new GtaException("El Ogg Opus tiene " + ch + " canal(es) y la pista " + s.Channels + ". Usa un WAV: se convierte solo.");
+                        pk = p; smp = n;
+                    }
+                    else { var (pcm, ch, rate) = AwcImport.ReadWav(file); (pk, smp) = AwcImport.Encode(pcm, ch, rate, s.Channels); }
+                    return AwcImport.Import(orig, new[] { (idx, pk, smp) });
+                });
+                info.Text = "Guardando…";
+                if (!await Saver(bytes)) { info.Text = "No se guardó."; return; }
+                Original = bytes; streams = Awc.Streams(bytes);
+                list.BeginUpdate(); list.Items.Clear();
+                foreach (var x in streams)
+                    list.Items.Add(new ListViewItem(new[] { x.Name, x.Kind, x.Channels == 2 ? "estéreo" : "mono", TimeSpan.FromSeconds(x.Seconds).ToString(@"m\:ss\.f"), x.Packets.Count.ToString("N0") }) { Tag = x });
+                list.EndUpdate(); if (idx < list.Items.Count) list.Items[idx].Selected = true;
+                info.Text = "Pista sustituida y guardada: " + streams[idx].Name + " (" + TimeSpan.FromSeconds(streams[idx].Seconds).ToString(@"m\:ss") + ")";
+            }
+            catch (GtaException ex) { info.Text = ""; MessageBox.Show(this, ex.Message, "OpenVI", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+            finally { Cursor = Cursors.Default; }
+        }
 
         public static short[] Decode(AwcStream s)
         {
