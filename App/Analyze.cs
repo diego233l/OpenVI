@@ -17,7 +17,7 @@ namespace OpenVI
         public string Text;
         public List<(string Hash, string Text)> Rows;
         public Bitmap Image;
-        public byte[] Bytes;
+        public byte[] Bytes; public bool Psin;
         public string Note = "";
         public List<AwcStream> Audio;
         public ModelData Model;
@@ -59,7 +59,11 @@ namespace OpenVI
                 if (t != null) return new Opened { Kind = "textures", Title = "Textura DDS", Textures = TextureForm.FromTextures(new List<Texture> { t }) };
             }
             if (h4 == "PSIN")
+            {
+                string px = null; try { px = Core.PsoEdit.ToXml(b, NameDb.Parser, NameDb.Path64); } catch (GtaException) { }
+                if (px != null) return new Opened { Kind = "text", Title = "Datos PSIN (XML)", Text = px, Bytes = b, Psin = true };
                 return new Opened { Kind = "text", Title = "Datos PSO (XML)", Text = Core.VV.Rbf.ToXml(Core.VV.Pso.Parse(b, NameDb.Parser, NameDb.Path64)) };
+            }
             if (h4 == "RBF0")
                 return new Opened { Kind = "text", Title = "Datos RBF (XML)", Text = Core.VV.Rbf.ToXml(Core.VV.Rbf.Parse(b)) };
             if (n.Virt > 0 && Core.Model.IsModelExt(n.Ext))
@@ -73,6 +77,11 @@ namespace OpenVI
                 catch (GtaException e) { return new Opened { Kind = "hex", Title = "Visor hexadecimal", Bytes = b, Note = "Audio AWC: " + e.Message }; }
             }
             if (TextTable.IsTable(b)) { var rows = TextTable.Entries(b); if (rows != null) return new Opened { Kind = "table", Title = "Tabla de textos (GTA VI)", Rows = rows, Bytes = b }; }
+            if (n.Virt > 0 && Core.PsoEdit.IsResourcePso(b))
+            {
+                string rx = null; try { rx = Core.PsoEdit.ToXml(b, NameDb.Parser, NameDb.Path64); } catch (GtaException) { }
+                if (rx != null) return new Opened { Kind = "text", Title = "Datos PSO (XML)", Text = rx, Bytes = b, Psin = true };
+            }
             var gx = Gxt2.Parse(b); if (gx != null) return new Opened { Kind = "table", Title = "Editor de textos (GXT2)", Rows = gx };
             if (n.Ext is "png" or "jpg" or "jpeg" or "bmp" || (b.Length > 4 && b[0] == 0x89 && b[1] == (byte)'P'))
                 using (var ms = new MemoryStream(b)) return new Opened { Kind = "image", Title = "Visor de imágenes", Image = new Bitmap(new Bitmap(ms)) };

@@ -18,6 +18,7 @@ Explorador y editor de archivos de **GTA VI** (y GTA V) para Windows, al estilo 
 | Texturas | `.ttpf` (con BCPack) y `.ztd`: visor con mips, exportar a PNG/DDS, **reemplazar** (BC1–BC5, BC7, RGBA, L8, A8) |
 | Modelos | `.zdr`, `.zft`, `.zdd`: visor 3D con texturas, exportar a OBJ y glTF (`.glb`) |
 | Audio | `.awc`: reproducir, exportar a WAV y Ogg Opus |
+| Datos del juego | Archivos PSIN y `.zmt` (PSO) como **XML editable**, como el editor de *meta* de OpenIV: se cambian los valores y se guardan en el binario |
 | Textos | Editor de texto/XML y de las tablas de textos de GTA VI (se guardan dentro del `.rpf`) |
 | Paquetes `.oiv` | Instalador compatible con los paquetes de OpenIV |
 | Herramientas | Gestor de plugins ASI, generador de hashes (joaat, Murmur de rutas) |
@@ -79,6 +80,7 @@ File explorer and editor for **GTA VI** (and GTA V) on Windows, in the style of 
 | Textures | `.ttpf` (with BCPack) and `.ztd`: viewer with mips, export to PNG/DDS, **replace** (BC1–BC5, BC7, RGBA, L8, A8) |
 | Models | `.zdr`, `.zft`, `.zdd`: textured 3D viewer, export to OBJ and glTF (`.glb`) |
 | Audio | `.awc`: play, export to WAV and Ogg Opus |
+| Game data | PSIN files and `.zmt` (PSO) as **editable XML**, like OpenIV's meta editor: change values and save them back to the binary |
 | Text | Text/XML editor and GTA VI text tables (saved back into the `.rpf`) |
 | `.oiv` packages | Installer compatible with OpenIV packages |
 | Tools | ASI plugin manager, hash generator (joaat, path Murmur) |

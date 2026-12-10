@@ -11,7 +11,7 @@
     <RootNamespace>OpenVI</RootNamespace>
     <ApplicationIcon>openvi.ico</ApplicationIcon>
     <Product>OpenVI</Product>
-    <Version>1.0.0</Version>
+    <Version>1.1.0</Version>
     <Description>Explorador de archivos de GTA VI y GTA V</Description>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>true</SelfContained>
