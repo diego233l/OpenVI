@@ -25,7 +25,7 @@ namespace OpenVI
             model = m; name = Path.GetFileNameWithoutExtension(title);
             Text = "Modelo — " + title + " — OpenVI"; Size = new Size(1000, 720); StartPosition = FormStartPosition.CenterParent; Font = new Font("Segoe UI", 9f); Icon = MainForm.AppIco;
             var bar = new ToolStrip { GripStyle = ToolStripGripStyle.Hidden };
-            pick.Items.Add("Todas las piezas (" + m.Drawables.Count + ")"); for (int i = 0; i < m.Drawables.Count; i++) pick.Items.Add("Pieza " + (i + 1) + " (" + m.Drawables[i].Sum(x => x.Idx.Length / 3).ToString("N0") + " triángulos)");
+            pick.Items.Add("Todas las piezas (" + m.Drawables.Count + ")"); for (int i = 0; i < m.Drawables.Count; i++) pick.Items.Add("Pieza " + (i + 1) + " (" + (m.Drawables[i].Sum(x => x.Idx.Length) > 0 ? m.Drawables[i].Sum(x => x.Idx.Length / 3).ToString("N0") + " triángulos" : m.Drawables[i].Sum(x => x.Pos.Length / 3).ToString("N0") + " puntos") + ")");
             pick.SelectedIndex = 0; pick.SelectedIndexChanged += (s, e) => { Fit(); Render(); };
             bar.Items.Add(pick);
             void B(string t, Action a) { var b = new ToolStripButton(t); b.Click += (s, e) => a(); bar.Items.Add(b); }
@@ -124,6 +124,16 @@ namespace OpenVI
                     sz[i] = zc; sx[i] = W / 2f + x1 / Math.Max(zc, 1e-4f) * f; syy[i] = H / 2f - y2 / Math.Max(zc, 1e-4f) * f;
                 }
                 var baseCol = Palette(colIdx++);
+                if (m.Idx.Length == 0)   // nube de puntos (.zvert): un punto de 2×2 por vértice
+                    for (int i = 0; i < n; i++)
+                    {
+                        if (sz[i] <= radius * 0.01f) continue; int x0 = (int)sx[i], y0 = (int)syy[i];
+                        for (int dy = 0; dy < 2; dy++) for (int dx = 0; dx < 2; dx++)
+                        {
+                            int x = x0 + dx, y = y0 + dy; if (x < 0 || y < 0 || x >= W || y >= H) continue; int k = y * W + x;
+                            if (sz[i] < zb[k]) { zb[k] = sz[i]; px[k] = unchecked((int)0xFF000000) | baseCol; }
+                        }
+                    }
                 for (int t = 0; t + 2 < m.Idx.Length; t += 3)
                 {
                     int a = m.Idx[t], b = m.Idx[t + 1], c = m.Idx[t + 2];
@@ -255,10 +265,15 @@ namespace OpenVI
                     acc.Add(new Dictionary<string, object> { ["bufferView"] = View(F(pos), 34962), ["componentType"] = 5126, ["count"] = n, ["type"] = "VEC3", ["min"] = lo, ["max"] = hi });
                     var attrs = new Dictionary<string, object> { ["POSITION"] = acc.Count - 1 };
                     if (m.Uv != null) { acc.Add(new Dictionary<string, object> { ["bufferView"] = View(F(m.Uv), 34962), ["componentType"] = 5126, ["count"] = n, ["type"] = "VEC2" }); attrs["TEXCOORD_0"] = acc.Count - 1; }
-                    var ib = new byte[m.Idx.Length * 4]; Buffer.BlockCopy(m.Idx, 0, ib, 0, ib.Length);
-                    acc.Add(new Dictionary<string, object> { ["bufferView"] = View(ib, 34963), ["componentType"] = 5125, ["count"] = m.Idx.Length, ["type"] = "SCALAR" });
-                    var prim = new Dictionary<string, object> { ["attributes"] = attrs, ["indices"] = acc.Count - 1 };
-                    if (m.Shader < diff.Count) prim["material"] = matBase + m.Shader;
+                    var prim = new Dictionary<string, object> { ["attributes"] = attrs };
+                    if (m.Idx.Length > 0)
+                    {
+                        var ib = new byte[m.Idx.Length * 4]; Buffer.BlockCopy(m.Idx, 0, ib, 0, ib.Length);
+                        acc.Add(new Dictionary<string, object> { ["bufferView"] = View(ib, 34963), ["componentType"] = 5125, ["count"] = m.Idx.Length, ["type"] = "SCALAR" });
+                        prim["indices"] = acc.Count - 1;
+                    }
+                    else prim["mode"] = 0;   // puntos
+                    if (m.Shader >= 0 && m.Shader < diff.Count) prim["material"] = matBase + m.Shader;
                     prims.Add(prim);
                 }
                 if (prims.Count == 0) continue;

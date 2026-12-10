@@ -163,14 +163,14 @@ namespace OpenVI
 
         // Guarda los cambios de un editor en el archivo original (disco) o dentro de su .rpf
         // Datos PSIN editados como XML: los valores se vuelven a escribir en el binario (misma estructura)
-        Func<byte[], Task<bool>> PsinSaver(VNode n, byte[] original)
+        Func<byte[], Task<bool>> PsinSaver(VNode n, byte[] original, long virt = 0)
         {
             var save = TextSaver(n); if (save == null) return null;
             var cur = original;
             return async xml =>
             {
                 byte[] bin;
-                try { bin = Core.PsoEdit.Apply(cur, Encoding.UTF8.GetString(xml), NameDb.Parser, NameDb.Path64); }
+                try { bin = Core.PsoEdit.Apply(cur, Encoding.UTF8.GetString(xml), NameDb.Parser, NameDb.Path64, virt); }
                 catch (GtaException e) { MessageBox.Show(this, e.Message, "No se puede guardar", MessageBoxButtons.OK, MessageBoxIcon.Warning); return false; }
                 if (ReferenceEquals(bin, cur)) { MessageBox.Show(this, "No hay valores cambiados.", "OpenVI"); return true; }
                 if (!await save(bin)) return false;

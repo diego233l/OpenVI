@@ -18,6 +18,12 @@ namespace OpenVI.Core
             public readonly Dictionary<uint, (uint size, List<Member> mems)> Structs = new();
             public readonly Dictionary<uint, List<(long v, uint name)>> Enums = new();
             public readonly List<(uint type, int at, int len)> Blocks = new();
+            // el bloque raíz: el de la estructura raíz 0xDE396FE2 si está; si no, el primero que sea una estructura
+            public int Root()
+            {
+                int i = Blocks.FindIndex(b => b.type == 0xDE396FE2 && Structs.ContainsKey(b.type));
+                return i >= 0 ? i : Blocks.FindIndex(b => Structs.ContainsKey(b.type));
+            }
         }
 
         static uint U32(byte[] d, int o) => o + 4 <= d.Length ? BitConverter.ToUInt32(d, o) : throw new GtaException("PSIN: lectura fuera del archivo.");
@@ -43,9 +49,15 @@ namespace OpenVI.Core
         // las regiones en lugar de los bloques. Los punteros del recurso son 0x50000000 + posición.
         public static bool IsResourcePso(byte[] d) => d.Length > 0x50 && d[0x10] == '0' && d[0x11] == 'D' && d[0x12] == 'R' && d[0x13] == 'P';
 
-        static Doc ParseResource(byte[] d)
+        static Doc ParseResource(byte[] d, long virt)
         {
-            int P(ulong p) { if (p < 0x50000000 || p - 0x50000000 >= (ulong)d.Length) throw new GtaException("Recurso PSO: puntero fuera de rango (0x" + p.ToString("X") + ")."); return (int)(p - 0x50000000); }
+            // 0x5xxxxxxx: bloque virtual (al principio); 0x6xxxxxxx: bloque físico (detrás del virtual)
+            int P(ulong p)
+            {
+                if (p >= 0x50000000 && p - 0x50000000 < (ulong)(virt > 0 ? virt : d.Length)) return (int)(p - 0x50000000);
+                if (virt > 0 && p >= 0x60000000 && (ulong)virt + (p - 0x60000000) < (ulong)d.Length) return (int)(virt + (long)(p - 0x60000000));
+                throw new GtaException("Recurso PSO: puntero fuera de rango (0x" + p.ToString("X") + ").");
+            }
             var doc = new Doc { D = d };
             int ns = BitConverter.ToUInt16(d, 0x48), nr = BitConverter.ToUInt16(d, 0x4C);
             if (ns == 0 || nr == 0 || ns > 4096 || nr > 4096) return null;
@@ -60,16 +72,16 @@ namespace OpenVI.Core
             int r = P(U64(d, 0x38));
             for (int i = 0; i < nr; i++)
             {
-                int o = r + 16 * i; uint kind = U32(d, o); int len = (int)U32(d, o + 4); ulong rp = U64(d, o + 8); int at = len == 0 && (rp < 0x50000000 || rp - 0x50000000 > (ulong)d.Length) ? 0 : P(rp);
+                int o = r + 16 * i; uint kind = U32(d, o); int len = (int)U32(d, o + 4); ulong rp = U64(d, o + 8); int at = len == 0 && (rp < 0x50000000 || rp >= 0x70000000) ? 0 : P(rp);
                 if (at + len > d.Length) throw new GtaException("Recurso PSO: región fuera del archivo.");
                 doc.Blocks.Add((kind, at, len));
             }
-            return doc.Structs.ContainsKey(doc.Blocks[0].type) ? doc : null;
+            return doc.Root() >= 0 ? doc : null;
         }
 
-        static Doc Parse(byte[] d)
+        static Doc Parse(byte[] d, long virt = 0)
         {
-            if (IsResourcePso(d)) return ParseResource(d);
+            if (IsResourcePso(d)) return ParseResource(d, virt);
             if (d.Length < 8 || d[0] != 'P' || d[1] != 'S' || d[2] != 'I' || d[3] != 'N') return null;
             var secs = new Dictionary<string, (int o, int n)>();
             for (int p = 0; p + 8 <= d.Length;)
@@ -110,7 +122,7 @@ namespace OpenVI.Core
                 if (at + n > d.Length) throw new GtaException("PSIN: bloque fuera del archivo.");
                 doc.Blocks.Add((t, at, n)); at = (at + n + 15) & ~15;
             }
-            return doc.Blocks.Count > 0 && doc.Structs.ContainsKey(doc.Blocks[0].type) ? doc : null;
+            return doc.Root() >= 0 ? doc : null;
         }
 
         static (uint type, int at)? Reference(Doc doc, ulong r)
@@ -306,23 +318,23 @@ namespace OpenVI.Core
         }
 
         /// <summary>Los datos de un PSIN como XML editable; null si no es del tipo que se convierte (esquema LSCH).</summary>
-        public static string ToXml(byte[] d, Func<uint, string> names, Func<ulong, string> names64 = null)
+        public static string ToXml(byte[] d, Func<uint, string> names, Func<ulong, string> names64 = null, long virt = 0)
         {
-            var doc = Parse(d); if (doc == null) return null;
+            var doc = Parse(d, virt); if (doc == null) return null;
             var o = new Out { X = new StringBuilder(), Names = names, Names64 = names64 };
-            uint root = doc.Blocks[0].type; var t = XmlName(o, root);
+            var rb = doc.Blocks[doc.Root()]; uint root = rb.type; var t = XmlName(o, root);
             o.X.Append("<?xml version=\"1.0\"?>\n<!-- Datos PSO (OpenVI): se pueden cambiar los valores, no el tamaño de los arrays ni las referencias -->\n");
             o.X.Append('<').Append(t).Append(" type=\"").Append(t).Append("\">\n");
-            WalkStruct(doc, root, doc.Blocks[0].at, 0, o);
+            WalkStruct(doc, root, rb.at, 0, o);
             o.X.Append("</").Append(t).Append(">\n");
             return o.X.ToString();
         }
 
         /// <summary><paramref name="d"/> con los valores de <paramref name="xml"/> (el de <see cref="ToXml"/>, editado).</summary>
-        public static byte[] Apply(byte[] d, string xml, Func<uint, string> names = null, Func<ulong, string> names64 = null)
+        public static byte[] Apply(byte[] d, string xml, Func<uint, string> names = null, Func<ulong, string> names64 = null, long virt = 0)
         {
-            var doc = Parse(d) ?? throw new GtaException("Este PSIN no es del tipo que se puede editar.");
-            var o = new Out(); WalkStruct(doc, doc.Blocks[0].type, doc.Blocks[0].at, 0, o);
+            var doc = Parse(d, virt) ?? throw new GtaException("Este PSIN no es del tipo que se puede editar.");
+            var o = new Out(); var rb = doc.Blocks[doc.Root()]; WalkStruct(doc, rb.type, rb.at, 0, o);
             var x = new XmlDocument { PreserveWhitespace = false, XmlResolver = null };
             try { using var rd = XmlReader.Create(new StringReader(xml), new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null }); x.Load(rd); }
             catch (XmlException e) { throw new GtaException("El XML no es válido (línea " + e.LineNumber + "): " + e.Message); }

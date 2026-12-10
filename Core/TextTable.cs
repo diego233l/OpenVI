@@ -6,7 +6,14 @@ namespace OpenVI.Core
     {
         public static bool IsTable(byte[] d) => d.Length > 0x14 && d[0x10] == '0' && d[0x11] == 'D' && d[0x12] == 'R' && d[0x13] == 'P';
 
+        /// <summary>Los textos (clave, texto); null si el recurso no es una tabla de textos (otros PSO en recurso
+        /// también empiezan por «0DRP»).</summary>
         public static List<(string Hash, string Text)> Entries(byte[] d)
+        {
+            try { return EntriesCore(d); } catch (GtaException) { return null; } catch (ArgumentException) { return null; } catch (IndexOutOfRangeException) { return null; }
+        }
+
+        static List<(string Hash, string Text)> EntriesCore(byte[] d)
         {
             if (!IsTable(d)) return null;
             int Ptr(ulong p) { if (p < 0x50000000 || p - 0x50000000 >= (ulong)d.Length) throw new GtaException("Puntero fuera de rango en la tabla de textos."); return (int)(p - 0x50000000); }

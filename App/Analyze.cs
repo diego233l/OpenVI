@@ -17,7 +17,7 @@ namespace OpenVI
         public string Text;
         public List<(string Hash, string Text)> Rows;
         public Bitmap Image;
-        public byte[] Bytes; public bool Psin;
+        public byte[] Bytes; public bool Psin; public long Virt;
         public string Note = "";
         public List<AwcStream> Audio;
         public ModelData Model;
@@ -68,7 +68,12 @@ namespace OpenVI
                 return new Opened { Kind = "text", Title = "Datos RBF (XML)", Text = Core.VV.Rbf.ToXml(Core.VV.Rbf.Parse(b)) };
             if (n.Virt > 0 && Core.Model.IsModelExt(n.Ext))
             {
-                try { return new Opened { Kind = "model", Title = "Visor de modelos", Model = Core.Model.Read(b, n.Virt), Bytes = b }; }
+                try { return new Opened { Kind = "model", Title = n.Ext == "zvert" ? "Visor de modelos (búferes de vértices)" : "Visor de modelos", Model = n.Ext == "zvert" ? Core.Model.ReadVertexSets(b, n.Virt) : Core.Model.Read(b, n.Virt), Bytes = b }; }
+                catch (GtaException e) { return new Opened { Kind = "hex", Title = "Visor hexadecimal", Bytes = b, Note = TypeNote(n.Ext) + " " + e.Message }; }
+            }
+            if (n.Virt > 0 && n.Ext is "zbn" or "zbd")
+            {
+                try { return new Opened { Kind = "model", Title = "Visor de colisiones", Model = Core.Bounds.Read(b, n.Virt), Bytes = b }; }
                 catch (GtaException e) { return new Opened { Kind = "hex", Title = "Visor hexadecimal", Bytes = b, Note = TypeNote(n.Ext) + " " + e.Message }; }
             }
             if (Awc.Is(b))
@@ -79,8 +84,8 @@ namespace OpenVI
             if (TextTable.IsTable(b)) { var rows = TextTable.Entries(b); if (rows != null) return new Opened { Kind = "table", Title = "Tabla de textos (GTA VI)", Rows = rows, Bytes = b }; }
             if (n.Virt > 0 && Core.PsoEdit.IsResourcePso(b))
             {
-                string rx = null; try { rx = Core.PsoEdit.ToXml(b, NameDb.Parser, NameDb.Path64); } catch (GtaException) { }
-                if (rx != null) return new Opened { Kind = "text", Title = "Datos PSO (XML)", Text = rx, Bytes = b, Psin = true };
+                string rx = null; try { rx = Core.PsoEdit.ToXml(b, NameDb.Parser, NameDb.Path64, n.Virt); } catch (GtaException) { }
+                if (rx != null) return new Opened { Kind = "text", Title = "Datos PSO (XML)", Text = rx, Bytes = b, Psin = true, Virt = n.Virt };
             }
             var gx = Gxt2.Parse(b); if (gx != null) return new Opened { Kind = "table", Title = "Editor de textos (GXT2)", Rows = gx };
             if (n.Ext is "png" or "jpg" or "jpeg" or "bmp" || (b.Length > 4 && b[0] == 0x89 && b[1] == (byte)'P'))

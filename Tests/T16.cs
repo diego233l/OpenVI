@@ -11,7 +11,7 @@ static class T16 {
     foreach(var n in files){
       if(sw.Elapsed.TotalSeconds>140 || psin>=max) break;
       byte[] b; try{ b=n.GetBytes(); }catch{ continue; }
-      if(n.Virt>0 && PsoEdit.IsResourcePso(b)){ rpso++; try{ var rx=PsoEdit.ToXml(b,null); if(rx!=null){ rconv++; if(PsoEdit.Apply(b,rx).AsSpan().SequenceEqual(b)) rsame++; } }catch(Exception ex){ errs["R "+ex.Message]=errs.GetValueOrDefault("R "+ex.Message)+1; if(errs["R "+ex.Message]<3) Console.WriteLine($"  {n.Path} len {b.Length} virt {n.Virt} +28 {BitConverter.ToUInt64(b,0x28):X} +30 {BitConverter.ToUInt64(b,0x30):X} +38 {BitConverter.ToUInt64(b,0x38):X} n {BitConverter.ToUInt16(b,0x48)} {BitConverter.ToUInt16(b,0x4A)} {BitConverter.ToUInt16(b,0x4C)} tt {TextTable.IsTable(b)}"); } continue; }
+      if(n.Virt>0 && PsoEdit.IsResourcePso(b)){ rpso++; try{ var rx=PsoEdit.ToXml(b,null,null,n.Virt); if(rx!=null){ rconv++; if(PsoEdit.Apply(b,rx,null,null,n.Virt).AsSpan().SequenceEqual(b)) rsame++; } }catch(Exception ex){ errs["R "+ex.Message]=errs.GetValueOrDefault("R "+ex.Message)+1; if(errs["R "+ex.Message]<3) Console.WriteLine($"  {n.Path} len {b.Length} virt {n.Virt} +28 {BitConverter.ToUInt64(b,0x28):X} +30 {BitConverter.ToUInt64(b,0x30):X} +38 {BitConverter.ToUInt64(b,0x38):X} n {BitConverter.ToUInt16(b,0x48)} {BitConverter.ToUInt16(b,0x4A)} {BitConverter.ToUInt16(b,0x4C)} tt {TextTable.IsTable(b)}"); } continue; }
       if(b.Length<4||b[0]!='P'||b[1]!='S'||b[2]!='I'||b[3]!='N') continue; psin++;
       try{
         var x=PsoEdit.ToXml(b,null); if(x==null) continue; conv++;

@@ -505,7 +505,7 @@ namespace OpenVI
                     case "textures":
                         if (o.Textures.Count == 0) { Error(n.Name + "\n\nNo contiene texturas legibles."); return; }
                         new TextureForm(n, o.Textures, o.Title) { Saver = n.Tag is Rpf9EntryRef ? TextSaver(n) : null, StoreSaver = n.DiskPath != null ? StoreSaver(n) : null }.Show(this); break;
-                    case "text": new TextForm(n, o.Text, o.Title, o.Title == "Editor de texto" ? TextSaver(n) : o.Psin ? PsinSaver(n, o.Bytes) : null).Show(this); break;
+                    case "text": new TextForm(n, o.Text, o.Title, o.Title == "Editor de texto" ? TextSaver(n) : o.Psin ? PsinSaver(n, o.Bytes, o.Virt) : null).Show(this); break;
                     case "table": new TableForm(n, o.Rows, o.Title) { Saver = o.Bytes != null ? TextSaver(n) : null, Original = o.Bytes }.Show(this); break;
                     case "image": new ImageForm(n, o.Image).Show(this); break;
                     case "audio": new AudioForm(n.Name, o.Audio).Show(this); break;

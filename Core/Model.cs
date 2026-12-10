@@ -65,7 +65,31 @@ namespace OpenVI.Core
             }
         }
 
-        public static bool IsModelExt(string ext) => ext is "zdr" or "zdd" or "zft";
+        public static bool IsModelExt(string ext) => ext is "zdr" or "zdd" or "zft" or "zvert";
+
+        /// <summary>Un .zvert: diccionario de búferes de vértices sueltos (punteros en +0x10, cuántos en +0x18), sin
+        /// triángulos propios; cada búfer sale como una nube de puntos (vicerpf model.rs, vertex_sets).</summary>
+        public static ModelData ReadVertexSets(byte[] d, long virt)
+        {
+            if (virt <= 0 || virt > d.Length) throw new GtaException("El búfer de vértices no tiene bloque virtual.");
+            var r = new R { d = d, virt = (int)virt }; var outm = new ModelData();
+            var a = r.V(0x10); int n = r.U16(0x18);
+            if (a == null || n == 0 || n > 65535) throw new GtaException("No es un diccionario de búferes de vértices.");
+            for (int i = 0; i < n; i++)
+            {
+                var vb = r.V(a.Value + 8 * i) ?? throw new GtaException("Puntero de búfer de vértices no válido.");
+                var vd = r.P(vb + 0x18) ?? throw new GtaException("Los vértices no están en el bloque físico.");
+                var decl = r.V(vb + 0x40) ?? throw new GtaException("Búfer de vértices sin declaración.");
+                if (decl + 0x138 > r.virt) throw new GtaException("Declaración de vértices fuera del bloque virtual.");
+                int start = (int)r.U32(decl), bytes = (int)r.U32(vb + 8) * r.U16(vb + 0xC);
+                int end = bytes;
+                for (int st = 1; st < 52; st++) if (d[decl + 0xD0 + st] != 0) { int o = (int)r.U32(decl + 4 * st); if (o > start && o < end) end = o; }
+                int size = Math.Max((int)d[decl + 0xD0], 1);
+                var pos = Positions(r, vd, decl, Math.Max(end - start, 0) / size);
+                outm.Drawables.Add(new List<Mesh> { new Mesh { Pos = pos, Idx = Array.Empty<int>(), Shader = -1 } }); outm.Diffuse.Add(new List<ulong?>());
+            }
+            return outm;
+        }
 
         public static ModelData Read(byte[] d, long virt)
         {
