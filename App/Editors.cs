@@ -113,6 +113,22 @@ namespace OpenVI
         readonly ToolStripTextBox find = new ToolStripTextBox { Width = 200 };
         public Func<byte[], Task<bool>> Saver;   // guardar en su sitio (disco o dentro del .rpf)
         bool dirty;
+        /// <summary>Lleva el cursor a la línea <paramref name="line"/> (desde 0) y selecciona la primera coincidencia.</summary>
+        public void GoToLine(int line, System.Text.RegularExpressions.Regex rx)
+        {
+            void Go()
+            {
+                if (box.Lines.Length == 0) return;
+                line = Math.Clamp(line, 0, box.Lines.Length - 1);
+                int at = box.GetFirstCharIndexFromLine(line); if (at < 0) return;
+                int len = 0; var m = rx?.Match(box.Lines[line]);
+                if (m != null && m.Success) { at += m.Index; len = m.Length; }
+                box.Focus(); box.Select(at, len); box.ScrollToCaret();
+                StatusText.Text = "Línea " + (line + 1);
+            }
+            if (IsHandleCreated) Go(); else Shown += (s, e) => Go();
+        }
+
         public TextForm(VNode node, string text, string title = "Editor de texto", Func<byte[], Task<bool>> saver = null) : base(title, node)
         {
             box.Text = text.Replace("\r\n", "\n").Replace("\n", "\r\n");
@@ -190,6 +206,18 @@ namespace OpenVI
         }
 
         List<(string Hash, string Text)> view = new();
+
+        /// <summary>Selecciona la fila <paramref name="row"/> de la tabla completa (sin filtro).</summary>
+        public void GoToRow(int row)
+        {
+            void Go()
+            {
+                filter.Text = ""; Refill();
+                if (row < 0 || row >= view.Count) return;
+                lv.SelectedIndices.Clear(); lv.SelectedIndices.Add(row); lv.EnsureVisible(row); lv.Focus();
+            }
+            if (IsHandleCreated) BeginInvoke((Action)Go); else Shown += (s, e) => BeginInvoke((Action)Go);
+        }
         void Refill()
         {
             var q = filter.Text.Trim();

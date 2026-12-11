@@ -13,7 +13,8 @@ Explorador y editor de archivos de **GTA VI** (y GTA V) para Windows, al estilo 
 
 | Área | Qué hace |
 |---|---|
-| Archivos `.rpf` | RPF9 (GTA VI) y RPF7 (GTA V): navegar, buscar en todo el juego (con comodines), extraer, propiedades |
+| Archivos `.rpf` | RPF9 (GTA VI) y RPF7 (GTA V): navegar, extraer, propiedades |
+| Buscadores | **Por nombre** en todo el juego, dentro de todos los `.rpf` anidados y en los nombres de texturas (comodines `*` `?`). **Texto dentro de los archivos** (Ctrl+Mayús+F), como en VS Code: texto, XML, `.meta`, datos PSO como XML, diálogos; mayúsculas, palabra completa, expresiones regulares, incluir/excluir; doble clic abre el archivo en la línea |
 | Modo edición | Importar, reemplazar, renombrar y borrar dentro de los `.rpf` (también anidados), crear carpetas. Los originales nunca se modifican: el `.rpf` editado va a la carpeta de mods |
 | Texturas | `.ttpf` (con BCPack) y `.ztd`: visor con mips, exportar a PNG/DDS, **reemplazar** (BC1–BC5, BC7, RGBA, L8, A8) |
 | Modelos | `.zdr`, `.zft`, `.zdd`: visor 3D con texturas, exportar a OBJ y glTF (`.glb`), **importar OBJ** editado (mover, escalar o deformar vértices y cambiar UV, con la misma topología); `.zvert` como nube de puntos |
@@ -76,7 +77,8 @@ File explorer and editor for **GTA VI** (and GTA V) on Windows, in the style of 
 
 | Area | What it does |
 |---|---|
-| `.rpf` archives | RPF9 (GTA VI) and RPF7 (GTA V): browse, search the whole game (wildcards), extract, properties |
+| `.rpf` archives | RPF9 (GTA VI) and RPF7 (GTA V): browse, extract, properties |
+| Search | **By name** across the whole game, inside every nested `.rpf` and in texture names (wildcards `*` `?`). **Text inside files** (Ctrl+Shift+F), like VS Code: text, XML, `.meta`, PSO data as XML, dialogue; match case, whole word, regex, include/exclude; double-click opens the file at the line |
 | Edit mode | Import, replace, rename and delete inside `.rpf` files (nested too), create folders. Originals are never modified: the edited `.rpf` goes to the mods folder |
 | Textures | `.ttpf` (with BCPack) and `.ztd`: viewer with mips, export to PNG/DDS, **replace** (BC1–BC5, BC7, RGBA, L8, A8) |
 | Models | `.zdr`, `.zft`, `.zdd`: textured 3D viewer, export to OBJ and glTF (`.glb`), **import an edited OBJ** (move, scale or deform vertices and change UVs, same topology); `.zvert` as point clouds |

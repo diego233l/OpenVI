@@ -28,7 +28,8 @@ namespace OpenVI
         readonly ToolStrip tools = new ToolStrip { GripStyle = ToolStripGripStyle.Hidden, Padding = new Padding(6, 2, 6, 2) };
         readonly ToolStripButton bBack = new ToolStripButton("◀") { ToolTipText = "Atrás (Alt+Izquierda)" }, bFwd = new ToolStripButton("▶") { ToolTipText = "Adelante (Alt+Derecha)" }, bUp = new ToolStripButton("▲") { ToolTipText = "Subir (Retroceso)" };
         readonly ToolStripTextBox address = new ToolStripTextBox { AutoSize = false, Width = 600, ReadOnly = true };
-        readonly ToolStripTextBox search = new ToolStripTextBox { AutoSize = false, Width = 220, ToolTipText = "Buscar en la carpeta actual y sus subcarpetas (Intro)" };
+        readonly ToolStripTextBox search = new ToolStripTextBox { AutoSize = false, Width = 220, ToolTipText = "Buscar por nombre en todo lo abierto, dentro de todos los .rpf y en los nombres de texturas (Intro). Comodines: * y ?" };
+        internal VNode CurrentNode => current; internal VNode RootNode => root;
         readonly TreeView tree = new TreeView { Dock = DockStyle.Fill, HideSelection = false, BorderStyle = BorderStyle.None, ShowLines = false, ItemHeight = 22, FullRowSelect = true };
         readonly ListView list = new ListView { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, HideSelection = false, BorderStyle = BorderStyle.None, AllowDrop = true };
         readonly Panel preview = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Padding = new Padding(10) };
@@ -117,7 +118,7 @@ namespace OpenVI
                 Item("Cargar claves de GTA VI desde el ejecutable…", LoadKeysDialog), Item("Olvidar claves de GTA VI", ForgetKeys),
                 new ToolStripSeparator(), Item("Descargar lista de nombres de GTA VI (ViceViewerVI)…", DownloadNames), Item("Cargar lista de nombres…", LoadNamesDialog),
                 Item("Cargar lista de nombres de campos (datos PSO)…", LoadFieldNamesDialog), Item("Volver a sacar nombres de campos del juego", () => HarvestFieldNames(true)),
-                new ToolStripSeparator(), Item("Gestor de plugins ASI…", () => new AsiManager(GameDir).ShowDialog(this)), Item("Instalar paquete .oiv…", InstallOiv), Item("Generador de hashes…", () => new HashTool().Show(this)),
+                new ToolStripSeparator(), Item("Gestor de plugins ASI…", () => new AsiManager(GameDir).ShowDialog(this)), Item("Instalar paquete .oiv…", InstallOiv), Item("Generador de hashes…", () => new HashTool().Show(this)), Item("Buscar texto en los archivos…", ShowFindInFiles, Keys.Control | Keys.Shift | Keys.F),
                 new ToolStripSeparator(), Item("Extraer todo lo de la carpeta actual…", () => ExtractAll(current)),
                 Item("Abrir carpeta de datos de OpenVI", () => { Directory.CreateDirectory(DataDir); System.Diagnostics.Process.Start("explorer.exe", DataDir); }) });
             var help = new ToolStripMenuItem("A&yuda");
@@ -129,10 +130,16 @@ namespace OpenVI
         {
             bBack.Click += (s, e) => GoBack(); bFwd.Click += (s, e) => GoForward(); bUp.Click += (s, e) => GoUp();
             foreach (var b in new[] { bBack, bFwd, bUp }) b.Font = new Font("Segoe UI Symbol", 10f);
-            nav.Items.AddRange(new ToolStripItem[] { bBack, bFwd, bUp, new ToolStripSeparator(), address, new ToolStripSeparator(), new ToolStripLabel("Buscar:"), search });
+            var sOpts = new ToolStripDropDownButton("▾") { ToolTipText = "Opciones de búsqueda" };
+            var oInside = new ToolStripMenuItem("Buscar también nombres de texturas dentro de .ttpf / .ztd / .ytd") { Checked = SearchInside, CheckOnClick = true };
+            var oHere = new ToolStripMenuItem("Solo en la carpeta actual") { Checked = SearchHere, CheckOnClick = true };
+            oInside.CheckedChanged += (s, e) => SearchInside = oInside.Checked; oHere.CheckedChanged += (s, e) => SearchHere = oHere.Checked;
+            sOpts.DropDownItems.AddRange(new ToolStripItem[] { oInside, oHere, new ToolStripSeparator(), Item("Buscar texto dentro de los archivos… (Ctrl+Mayús+F)", ShowFindInFiles) });
+            var bFind = new ToolStripButton("Buscar en archivos") { ToolTipText = "Buscar texto dentro de los archivos (Ctrl+Mayús+F)" }; bFind.Click += (s, e) => ShowFindInFiles();
+            nav.Items.AddRange(new ToolStripItem[] { bBack, bFwd, bUp, new ToolStripSeparator(), address, new ToolStripSeparator(), new ToolStripLabel("Buscar:"), search, sOpts, bFind });
             nav.Resize += (s, e) =>
             {
-                int fixedW = bBack.Width + bFwd.Width + bUp.Width + search.Width + 130;
+                int fixedW = bBack.Width + bFwd.Width + bUp.Width + search.Width + 260;
                 int w = Math.Max(200, nav.ClientSize.Width - fixedW);
                 if (address.Width != w) address.Width = w;
             };
@@ -285,7 +292,7 @@ namespace OpenVI
             if (!n.IsContainer) { await OpenFile(n); return; }
             if (!await EnsureLoaded(n)) return;
             if (record && current != null && current != n) { back.Add(current); fwd.Clear(); }
-            current = n; searching = false; searchCts?.Cancel();
+            current = n; searching = false; searchCts?.Cancel(); if (list.Columns.Count > 4) list.Columns[4].Text = "Atributos";
             FillList(n.Children);
             address.Text = n == root ? "Archivos abiertos" : n.Path.Replace('/', '\\');
             UpdateNavButtons(); UpdateTitle(); SyncTree(n);
@@ -354,7 +361,8 @@ namespace OpenVI
             it.SubItems.Add(TypeName(c));
             it.SubItems.Add(c.IsDir ? "" : Bin.FmtSize(c.Size));
             it.SubItems.Add(c.IsDir || c.Stored == 0 ? "" : Bin.FmtSize(c.Stored));
-            it.SubItems.Add(c.Error != null ? "Error" : c.Attrs);
+            string mi = null; if (searching) lock (matchInfo) matchInfo.TryGetValue(c, out mi);
+            it.SubItems.Add(mi ?? (c.Error != null ? "Error" : c.Attrs));
             it.SubItems.Add(c.Hash);
             if (c.Error != null) it.ForeColor = Color.FromArgb(190, 50, 30);
             return it;
@@ -386,42 +394,6 @@ namespace OpenVI
         }
         void SetView(View v) { list.View = v; mDetails.Checked = v == View.Details; mIcons.Checked = v == View.LargeIcon; mList.Checked = v == View.List; }
 
-        System.Threading.CancellationTokenSource searchCts;
-        async void DoSearch(string q)
-        {
-            searchCts?.Cancel();
-            if (q.Length == 0) { Navigate(current, false); return; }
-            var cts = searchCts = new System.Threading.CancellationTokenSource(); var tok = cts.Token;
-            var rx = new System.Text.RegularExpressions.Regex(q.Contains('*') || q.Contains('?') ? "^" + System.Text.RegularExpressions.Regex.Escape(q).Replace("\\*", ".*").Replace("\\?", ".") + "$" : System.Text.RegularExpressions.Regex.Escape(q), System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-            bool Match(VNode c) => rx.IsMatch(c.Name) || c.Hash.Equals(q, StringComparison.OrdinalIgnoreCase);
-            var hits = new List<VNode>(); var start = current; int opened = 0, failed = 0;
-            searching = true; FillList(hits, true);
-            void Show(bool done) { if (tok.IsCancellationRequested) return; List<VNode> snap; lock (hits) snap = hits.ToList(); FillList(snap, true); sSel.Text = hits.Count + " resultados para «" + q + "»" + (done ? "" : " · buscando dentro de los .rpf (" + opened + " abiertos)…") + (failed > 0 ? " · " + failed + " sin abrir" : "") + " · Esc para volver"; }
-            var last = DateTime.Now;
-            await Task.Run(() =>
-            {
-                var st = new Stack<VNode>(); st.Push(start);
-                while (st.Count > 0 && !tok.IsCancellationRequested)
-                {
-                    var n = st.Pop();
-                    if (n.IsArchive && n.Children == null && n != root)
-                    {
-                        try { var kids = Archives.Open(n); foreach (var k in kids) k.Parent = n; n.Children = kids; n.Loaded = true; opened++; }
-                        catch (Exception) { failed++; continue; }
-                    }
-                    if (n.Children == null) continue;
-                    foreach (var c in n.Children)
-                    {
-                        if (Match(c)) lock (hits) hits.Add(c);
-                        if (c.IsDir || c.IsArchive) st.Push(c);
-                    }
-                    if ((DateTime.Now - last).TotalSeconds > 1) { last = DateTime.Now; try { BeginInvoke((Action)(() => Show(false))); } catch (Exception) { } }
-                }
-            });
-            if (!tok.IsCancellationRequested && searching) { Show(true); RebuildTreeKeep(); }
-        }
-
-        void RebuildTreeKeep() { try { SyncTree(current); } catch (Exception) { } }
 
         // ---------- Vista previa ----------
         void OnSelection()
@@ -495,28 +467,29 @@ namespace OpenVI
             foreach (var n in sel.Take(8)) _ = OpenFile(n);
         }
 
-        async Task OpenFile(VNode n)
+        async Task<Form> OpenFile(VNode n)
         {
-            Opened o;
+            Opened o; Form shown = null;
             try { Busy("Abriendo " + n.Name + "…"); o = await Task.Run(() => Analyze.Open(n)); }
-            catch (Exception ex) { Idle(); n.Error = ex.Message; n.NeedKeys = ex is GtaException g && g.NeedKeys; ShowError(n); return; }
+            catch (Exception ex) { Idle(); n.Error = ex.Message; n.NeedKeys = ex is GtaException g && g.NeedKeys; ShowError(n); return null; }
             Idle(); sSel.Text = "";
             try
             {
                 switch (o.Kind)
                 {
                     case "textures":
-                        if (o.Textures.Count == 0) { Error(n.Name + "\n\nNo contiene texturas legibles."); return; }
-                        new TextureForm(n, o.Textures, o.Title) { Saver = n.Tag is Rpf9EntryRef ? TextSaver(n) : null, StoreSaver = n.DiskPath != null ? StoreSaver(n) : null }.Show(this); break;
-                    case "text": new TextForm(n, o.Text, o.Title, o.Title == "Editor de texto" ? TextSaver(n) : o.Psin ? PsinSaver(n, o.Bytes, o.Virt) : null).Show(this); break;
-                    case "table": { var tf = new TableForm(n, o.Rows, o.Title) { Saver = o.Bytes != null ? TextSaver(n) : null, Original = o.Bytes }; if (o.Gxt2) tf.Applier = (d, e) => Core.Gxt2.Apply(d, e); tf.Show(this); break; }
-                    case "image": new ImageForm(n, o.Image).Show(this); break;
-                    case "audio": new AudioForm(n.Name, o.Audio) { Saver = TextSaver(n), Original = o.Bytes }.Show(this); break;
-                    case "model": new ModelForm(n.Name, o.Model, GameDir) { Saver = TextSaver(n), Original = o.Bytes, Virt = n.Virt }.Show(this); break;
-                    default: new TextForm(n, (o.Note != "" ? o.Note + "\r\n\r\n" : "") + TextForm.Hex(o.Bytes, 256 << 10), o.Title).Show(this); break;
+                        if (o.Textures.Count == 0) { Error(n.Name + "\n\nNo contiene texturas legibles."); return null; }
+                        shown = new TextureForm(n, o.Textures, o.Title) { Saver = n.Tag is Rpf9EntryRef ? TextSaver(n) : null, StoreSaver = n.DiskPath != null ? StoreSaver(n) : null }; shown.Show(this); break;
+                    case "text": shown = new TextForm(n, o.Text, o.Title, o.Title == "Editor de texto" ? TextSaver(n) : o.Psin ? PsinSaver(n, o.Bytes, o.Virt) : null); shown.Show(this); break;
+                    case "table": { var tf = new TableForm(n, o.Rows, o.Title) { Saver = o.Bytes != null ? TextSaver(n) : null, Original = o.Bytes }; if (o.Gxt2) tf.Applier = (d, e) => Core.Gxt2.Apply(d, e); tf.Show(this); shown = tf; break; }
+                    case "image": shown = new ImageForm(n, o.Image); shown.Show(this); break;
+                    case "audio": shown = new AudioForm(n.Name, o.Audio) { Saver = TextSaver(n), Original = o.Bytes }; shown.Show(this); break;
+                    case "model": shown = new ModelForm(n.Name, o.Model, GameDir) { Saver = TextSaver(n), Original = o.Bytes, Virt = n.Virt }; shown.Show(this); break;
+                    default: shown = new TextForm(n, (o.Note != "" ? o.Note + "\r\n\r\n" : "") + TextForm.Hex(o.Bytes, 256 << 10), o.Title); shown.Show(this); break;
                 }
             }
             catch (Exception ex) { Error(n.Name + "\n\n" + ex.Message); }
+            return shown;
         }
 
         async void OpenHex(VNode n, byte[] b = null)
